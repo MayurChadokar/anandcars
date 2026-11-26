@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Admin Master | Anand Cars{% endblock %}
+{% block body_class %}admin-page{% endblock %}
+{% block content %}
+<header class="admin-header"><img class="anand-official-logo" src="{{ url_for('static', path='headers/anand-cars-logo.png') }}" alt="Anand Cars" width="575" height="130"><div><a href="/">Open enquiry form</a></div></header>
+<main class="admin-shell">
+  <div class="admin-title"><p class="eyebrow">ADMIN MASTER</p><h1>Form controls</h1><p>Manage the models and sales people shown in the enquiry form.</p></div>
+  <section class="admin-card">
+    <h2>Models by brand</h2>
+    <form class="inline-form" method="post" action="/admin/models"><select name="brand_id" required>{% for brand in brands %}<option value="{{ brand.id }}">{{ brand.name }}</option>{% endfor %}</select><input name="name" required placeholder="New model name"><button>Add model</button></form>
+    {% for brand in brands %}<div class="master-group"><h3>{{ brand.name }}</h3><div class="chips">{% for model in brand.models %}<form method="post" action="/admin/models/{{ model.id }}/toggle"><button class="chip {% if not model.active %}inactive{% endif %}" title="Click to toggle">{{ model.name }} · {{ 'Active' if model.active else 'Hidden' }}</button></form>{% endfor %}</div></div>{% endfor %}
+  </section>
+  <section class="admin-card">
+    <h2>Sales people</h2>
+    <form class="inline-form" method="post" action="/admin/sales-people"><input name="name" required placeholder="Sales person name"><button>Add person</button></form>
+    <div class="chips">{% for person in people %}<form method="post" action="/admin/sales-people/{{ person.id }}/toggle"><button class="chip {% if not person.active %}inactive{% endif %}">{{ person.name }} · {{ 'Active' if person.active else 'Hidden' }}</button></form>{% endfor %}</div>
+  </section>
+  <section class="admin-card full"><h2>Recent enquiries</h2><div class="table-wrap"><table><thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Brand / Model</th><th>Fuel</th><th>Timeline</th><th>Sales person</th></tr></thead><tbody>{% for item in enquiries %}<tr><td>{{ item.created_at.strftime('%d %b %Y, %I:%M %p') }}</td><td>{{ item.name }}<small>{{ item.email }}</small></td><td>{{ item.mobile }}</td><td>{{ item.brand.name }} / {{ item.model.name }}</td><td>{{ item.fuel_type }}</td><td>{{ item.purchase_timeline }}</td><td>{{ item.sales_person.name }}</td></tr>{% else %}<tr><td colspan="7" class="empty">No enquiries yet.</td></tr>{% endfor %}</tbody></table></div></section>
+</main>
+{% endblock %}

@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+anand_cars.db
+.pytest_cache/
+tmp/
+

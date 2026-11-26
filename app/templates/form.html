@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ brand.name }} Enquiry | Anand Cars{% endblock %}
+{% block body_class %}form-page theme-{{ brand.slug }}{% endblock %}
+{% block content %}
+<header class="brand-header">
+  <img src="{{ url_for('static', path='headers/' ~ brand.slug ~ '-header.png') }}"
+       alt="Anand Cars - {{ brand.dealership_name }}"
+       width="1712" height="477">
+</header>
+
+<main class="paper-shell">
+  <div class="watermark">anand</div>
+  <section class="form-intro">
+    <a href="/" class="back-link">← Change brand</a>
+    <p class="eyebrow">{{ brand.name }} SALES ENQUIRY</p>
+    <h1>Let’s find your next car.</h1>
+    <p>Share a few details and our team will connect with you shortly.</p>
+  </section>
+
+  {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
+  <form class="enquiry-form" method="post" action="/enquiry/{{ brand.slug }}">
+    <div class="field span-2">
+      <label for="model_id">Model</label>
+      <select id="model_id" name="model_id" required>
+        <option value="" disabled {% if not values.model_id %}selected{% endif %}>Choose a {{ brand.name }} model</option>
+        {% for model in models %}<option value="{{ model.id }}" {% if values.model_id|string == model.id|string %}selected{% endif %}>{{ model.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <fieldset class="field span-2 choice-field">
+      <legend>Fuel type</legend>
+      <div class="segmented">
+        {% for fuel in fuel_types %}<label><input type="radio" name="fuel_type" value="{{ fuel }}" {% if values.fuel_type == fuel %}checked{% endif %} required><span>{{ fuel }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+    <div class="field"><label for="name">Name</label><input id="name" name="name" value="{{ values.name or '' }}" autocomplete="name" required maxlength="100" placeholder="Full name"></div>
+    <div class="field"><label for="mobile">Mobile number</label><input id="mobile" name="mobile" value="{{ values.mobile or '' }}" autocomplete="tel" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit number"><small>One enquiry per mobile number per day</small></div>
+    <div class="field span-2"><label for="email">Email ID</label><input type="email" id="email" name="email" value="{{ values.email or '' }}" autocomplete="email" required maxlength="150" placeholder="name@example.com"></div>
+    <div class="field span-2"><label for="address">Address</label><textarea id="address" name="address" autocomplete="street-address" required maxlength="500" rows="3" placeholder="Your complete address">{{ values.address or '' }}</textarea></div>
+    <div class="field"><label for="enquired_on">Enquired on</label><input type="date" id="enquired_on" name="enquired_on" value="{{ values.enquired_on or today }}" max="{{ today }}" required></div>
+    <div class="field"><label for="purchase_timeline">Will purchase in</label><select id="purchase_timeline" name="purchase_timeline" required><option value="" disabled {% if not values.purchase_timeline %}selected{% endif %}>Select timeline</option>{% for item in timelines %}<option {% if values.purchase_timeline == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>
+    <div class="field span-2"><label for="sales_person_id">Sales person submitting the form</label><select id="sales_person_id" name="sales_person_id" required><option value="" disabled {% if not values.sales_person_id %}selected{% endif %}>Choose sales person</option>{% for person in people %}<option value="{{ person.id }}" {% if values.sales_person_id|string == person.id|string %}selected{% endif %}>{{ person.name }}</option>{% endfor %}</select></div>
+    <div class="field span-2 captcha-row"><div><label for="captcha">Security check</label><p>What is <strong>{{ captcha }}</strong>?</p></div><input id="captcha" name="captcha" inputmode="numeric" required autocomplete="off" aria-label="Captcha answer" placeholder="Answer"></div>
+    <button class="submit-button span-2" type="submit">Submit enquiry <span>→</span></button>
+    <p class="privacy span-2">By submitting this form, you agree to be contacted by Anand Cars regarding your enquiry.</p>
+  </form>
+  <footer>Registered Office - 575 / 12, M.G. Road, Indore</footer>
+</main>
+{% endblock %}
+
