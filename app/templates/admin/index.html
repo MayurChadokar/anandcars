@@ -3,10 +3,10 @@
 {% block body_class %}admin-page{% endblock %}
 {% block content %}
 <div class="admin-layout">
-<header class="admin-mobilebar"><img src="{{ url_for('static', path='headers/anand-cars-logo.png') }}" alt="Anand Cars"><button type="button" id="admin-menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button></header>
+<header class="admin-mobilebar"><img src="/static/headers/anand-cars-logo.png" alt="Anand Cars"><button type="button" id="admin-menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button></header>
 <button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation"></button>
 <aside class="admin-sidebar">
-  <a class="sidebar-brand" href="/admin"><img src="{{ url_for('static', path='headers/anand-cars-logo.png') }}" alt="Anand Cars" width="575" height="130"></a>
+  <a class="sidebar-brand" href="/admin"><img src="/static/headers/anand-cars-logo.png" alt="Anand Cars" width="575" height="130"></a>
   <nav aria-label="Admin navigation"><a class="{% if selected_view == 'dashboard' %}active{% endif %}" href="/admin?view=dashboard"><span>▦</span> Dashboard</a><a class="{% if selected_view == 'enquiries' %}active{% endif %}" href="/admin?view=enquiries"><span>◎</span> Enquiries</a><a class="{% if selected_view == 'models' %}active{% endif %}" href="/admin?view=models"><span>◇</span> Car models</a><a class="{% if selected_view == 'sales-team' %}active{% endif %}" href="/admin?view=sales-team"><span>♙</span> Sales team</a><a href="/" target="_blank"><span>↗</span> Open form</a></nav>
   <div class="sidebar-footer"><div class="admin-profile"><b>{{ admin_username[:1]|upper }}</b><span><strong>{{ admin_username }}</strong><small>Administrator</small></span></div><form method="post" action="/admin/logout"><button>Log out</button></form></div>
 </aside>

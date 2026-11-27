@@ -3,7 +3,7 @@
 {% block body_class %}form-page theme-{{ brand.slug }}{% endblock %}
 {% block content %}
 <header class="brand-header">
-  <img src="{{ url_for('static', path='headers/' ~ brand.slug ~ '-header.png') }}"
+  <img src="/static/headers/{{ brand.slug }}-header.png"
        alt="Anand Cars - {{ brand.dealership_name }}"
        width="1712" height="477">
 </header>

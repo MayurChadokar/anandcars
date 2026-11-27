@@ -3,7 +3,7 @@
 {% block body_class %}chooser-page{% endblock %}
 {% block content %}
 <main class="chooser-shell">
-  <img class="anand-official-logo" src="{{ url_for('static', path='headers/anand-cars-logo.png') }}" alt="Anand Cars" width="575" height="130">
+  <img class="anand-official-logo" src="/static/headers/anand-cars-logo.png" alt="Anand Cars" width="575" height="130">
   <section class="chooser-copy">
     <p class="eyebrow">WELCOME TO ANAND CARS</p>
     <h1>Which journey are<br>you starting today?</h1>
@@ -15,14 +15,14 @@
       <span class="brand-mark">
         {% if brand.slug == 'audi' %}
         <svg class="official-card-logo logo-audi" viewBox="1110 85 390 145" role="img" aria-label="Audi logo">
-          <image href="{{ url_for('static', path='headers/audi-header.png') }}" width="1712" height="477"/>
+          <image href="/static/headers/audi-header.png" width="1712" height="477"/>
         </svg>
         {% elif brand.slug == 'mg' %}
         <svg class="official-card-logo logo-mg" viewBox="895 135 110 100" role="img" aria-label="MG logo">
-          <image href="{{ url_for('static', path='headers/mg-header.png') }}" width="1712" height="477"/>
+          <image href="/static/headers/mg-header.png" width="1712" height="477"/>
         </svg>
         {% else %}
-        <img class="official-card-logo logo-jsw" src="{{ url_for('static', path='headers/jsw-logo.png') }}" alt="JSW Motors logo" width="150" height="105">
+        <img class="official-card-logo logo-jsw" src="/static/headers/jsw-logo.png" alt="JSW Motors logo" width="150" height="105">
         {% endif %}
       </span>
       <strong>{{ brand.dealership_name }}</strong>
