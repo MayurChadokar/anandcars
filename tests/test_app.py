@@ -26,6 +26,13 @@ def test_invalid_brand_returns_404():
         assert client.get("/enquiry/not-a-brand").status_code == 404
 
 
+def test_brand_selection_route():
+    with TestClient(app) as client:
+        response = client.get("/select-brand")
+        assert response.status_code == 200
+        assert "Choose a brand" in response.text
+
+
 def test_crm_and_csv_export():
     with TestClient(app) as client:
         protected = client.get("/admin", follow_redirects=False)

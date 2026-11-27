@@ -102,10 +102,19 @@ def render_form(request: Request, db: Session, brand_slug: str, error: Optional[
     )
 
 
-@app.get("/", response_class=HTMLResponse)
-def home(request: Request, db: Session = Depends(get_db)):
+def render_brand_selection(request: Request, db: Session):
     brands = db.scalars(select(Brand).where(Brand.active.is_(True)).order_by(Brand.id)).all()
     return templates.TemplateResponse(request, "index.html", {"brands": brands})
+
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request, db: Session = Depends(get_db)):
+    return render_brand_selection(request, db)
+
+
+@app.get("/select-brand", response_class=HTMLResponse)
+def select_brand(request: Request, db: Session = Depends(get_db)):
+    return render_brand_selection(request, db)
 
 
 @app.get("/enquiry/{brand_slug}", response_class=HTMLResponse)
