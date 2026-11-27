@@ -16,9 +16,27 @@ def test_home_and_brand_form():
         assert response.status_code == 200
         assert "Audi Indore" in response.text
         assert "Choose a Audi model" in response.text
+        assert "Fuel type" not in response.text
 
 
 def test_invalid_brand_returns_404():
     with TestClient(app) as client:
         assert client.get("/enquiry/not-a-brand").status_code == 404
+
+
+def test_crm_and_csv_export():
+    with TestClient(app) as client:
+        protected = client.get("/admin", follow_redirects=False)
+        assert protected.status_code == 303
+        assert protected.headers["location"] == "/admin/login"
+        login = client.post("/admin/login", data={"username": "admin", "password": "admin123"})
+        assert login.status_code == 200
+        response = client.get("/admin")
+        assert response.status_code == 200
+        assert "Enquiry dashboard" in response.text
+        assert "Export CSV" in response.text
+        export = client.get("/admin/enquiries/export")
+        assert export.status_code == 200
+        assert export.headers["content-type"].startswith("text/csv")
+        assert "Customer" in export.content.decode("utf-8-sig")
 

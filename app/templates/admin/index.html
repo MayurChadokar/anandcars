@@ -1,20 +1,47 @@
 {% extends "base.html" %}
-{% block title %}Admin Master | Anand Cars{% endblock %}
+{% block title %}CRM | Anand Cars{% endblock %}
 {% block body_class %}admin-page{% endblock %}
 {% block content %}
-<header class="admin-header"><img class="anand-official-logo" src="{{ url_for('static', path='headers/anand-cars-logo.png') }}" alt="Anand Cars" width="575" height="130"><div><a href="/">Open enquiry form</a></div></header>
-<main class="admin-shell">
-  <div class="admin-title"><p class="eyebrow">ADMIN MASTER</p><h1>Form controls</h1><p>Manage the models and sales people shown in the enquiry form.</p></div>
-  <section class="admin-card">
-    <h2>Models by brand</h2>
+<div class="admin-layout">
+<aside class="admin-sidebar">
+  <a class="sidebar-brand" href="/admin"><img src="{{ url_for('static', path='headers/anand-cars-logo.png') }}" alt="Anand Cars" width="575" height="130"></a>
+  <nav aria-label="Admin navigation"><a class="{% if selected_view == 'dashboard' %}active{% endif %}" href="/admin?view=dashboard"><span>▦</span> Dashboard</a><a class="{% if selected_view == 'enquiries' %}active{% endif %}" href="/admin?view=enquiries"><span>◎</span> Enquiries</a><a class="{% if selected_view == 'models' %}active{% endif %}" href="/admin?view=models"><span>◇</span> Car models</a><a class="{% if selected_view == 'sales-team' %}active{% endif %}" href="/admin?view=sales-team"><span>♙</span> Sales team</a><a href="/" target="_blank"><span>↗</span> Open form</a></nav>
+  <div class="sidebar-footer"><div class="admin-profile"><b>{{ admin_username[:1]|upper }}</b><span><strong>{{ admin_username }}</strong><small>Administrator</small></span></div><form method="post" action="/admin/logout"><button>Log out</button></form></div>
+</aside>
+<div class="admin-content">
+<header class="admin-topbar"><div><strong>CRM Dashboard</strong><small>Customer enquiry management</small></div><a href="/" target="_blank">Open form ↗</a></header>
+<main class="admin-shell" id="dashboard">
+  <div class="admin-title crm-view {% if selected_view == 'dashboard' %}active{% endif %}"><p class="eyebrow">OVERVIEW</p><h1>Good to see you, {{ admin_username }}.</h1><p>View, search and export customer responses. Manage form masters from the sidebar.</p></div>
+  {% if message %}<div class="crm-message crm-view {% if selected_view == message_section %}active{% endif %}">{{ message }}</div>{% endif %}
+  <section class="stats-grid full crm-view {% if selected_view == 'dashboard' %}active{% endif %}">
+    <article><span>Total enquiries</span><strong>{{ stats.total }}</strong><small>All stored responses</small></article>
+    <article><span>Today's enquiries</span><strong>{{ stats.today }}</strong><small>New responses today</small></article>
+    <article><span>Active models</span><strong>{{ stats.models }}</strong><small>Available on forms</small></article>
+    <article><span>Sales people</span><strong>{{ stats.people }}</strong><small>Active team members</small></article>
+  </section>
+  <section class="admin-card full crm-view {% if selected_view == 'enquiries' %}active{% endif %}" id="enquiries">
+    <div class="card-heading"><div><h2>Customer responses</h2><p>{{ enquiries|length }} response{{ '' if enquiries|length == 1 else 's' }} shown</p></div></div>
+    <form class="crm-filters" method="get" action="/admin"><input type="hidden" name="view" value="enquiries">
+      <input name="q" value="{{ q }}" placeholder="Search name, mobile or email" aria-label="Search enquiries">
+      <select name="brand_id" aria-label="Filter by brand"><option value="">All brands</option>{% for brand in brands %}<option value="{{ brand.id }}" {% if selected_brand_id == brand.id %}selected{% endif %}>{{ brand.name }}</option>{% endfor %}</select>
+      <button>Search</button><a class="secondary-button" href="/admin?view=enquiries">Clear</a>
+      <a class="export-button" href="/admin/enquiries/export?q={{ q|urlencode }}{% if selected_brand_id %}&brand_id={{ selected_brand_id }}{% endif %}">Export CSV</a>
+    </form>
+    <div class="table-wrap"><table><thead><tr><th>Submitted</th><th>Customer</th><th>Contact</th><th>Brand / Model</th><th>Timeline</th><th>Sales person</th><th>Address</th></tr></thead><tbody>
+      {% for item in enquiries %}<tr><td>{{ item.created_at.strftime('%d %b %Y') }}<small>{{ item.created_at.strftime('%I:%M %p') }}</small></td><td><strong>{{ item.name }}</strong><small>Enquiry: {{ item.enquired_on.strftime('%d %b %Y') }}</small></td><td><a href="tel:{{ item.mobile }}">{{ item.mobile }}</a><small><a href="mailto:{{ item.email }}">{{ item.email }}</a></small></td><td>{{ item.brand.name }}<small>{{ item.model.name }}</small></td><td>{{ item.purchase_timeline }}</td><td>{{ item.sales_person.name }}<small>{{ item.sales_person.mobile or 'Mobile not set' }}</small></td><td class="address-cell" title="{{ item.address }}">{{ item.address }}</td></tr>
+      {% else %}<tr><td colspan="7" class="empty">No matching enquiries found.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="admin-card full crm-view {% if selected_view == 'models' %}active{% endif %}" id="models">
+    <h2>Car models</h2>
     <form class="inline-form" method="post" action="/admin/models"><select name="brand_id" required>{% for brand in brands %}<option value="{{ brand.id }}">{{ brand.name }}</option>{% endfor %}</select><input name="name" required placeholder="New model name"><button>Add model</button></form>
-    {% for brand in brands %}<div class="master-group"><h3>{{ brand.name }}</h3><div class="chips">{% for model in brand.models %}<form method="post" action="/admin/models/{{ model.id }}/toggle"><button class="chip {% if not model.active %}inactive{% endif %}" title="Click to toggle">{{ model.name }} · {{ 'Active' if model.active else 'Hidden' }}</button></form>{% endfor %}</div></div>{% endfor %}
+    {% for brand in brands %}<div class="master-group"><h3>{{ brand.name }}</h3><div class="model-list">{% for model in brand.models %}<div class="model-row {% if not model.active %}inactive-row{% endif %}"><form class="model-edit" method="post" action="/admin/models/{{ model.id }}/update"><input name="name" value="{{ model.name }}" required maxlength="80"><button>Update</button></form><form method="post" action="/admin/models/{{ model.id }}/toggle"><button class="secondary-button">{{ 'Hide' if model.active else 'Show' }}</button></form><form method="post" action="/admin/models/{{ model.id }}/delete" onsubmit="return confirm('Delete this model? Models with enquiry history will be hidden instead.')"><button class="danger-button">Delete</button></form></div>{% endfor %}</div></div>{% endfor %}
   </section>
-  <section class="admin-card">
-    <h2>Sales people</h2>
-    <form class="inline-form" method="post" action="/admin/sales-people"><input name="name" required placeholder="Sales person name"><button>Add person</button></form>
-    <div class="chips">{% for person in people %}<form method="post" action="/admin/sales-people/{{ person.id }}/toggle"><button class="chip {% if not person.active %}inactive{% endif %}">{{ person.name }} · {{ 'Active' if person.active else 'Hidden' }}</button></form>{% endfor %}</div>
+  <section class="admin-card full crm-view {% if selected_view == 'sales-team' %}active{% endif %}" id="sales-team">
+    <h2>Sales References</h2><p class="section-help">Register the mobile number that will receive verification OTPs.</p><form class="inline-form" method="post" action="/admin/sales-people"><input name="name" required placeholder="Sales reference name"><input name="mobile" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile"><button>Add reference</button></form>
+    <div class="sales-list">{% for person in people %}<div class="sales-row {% if not person.active %}inactive-row{% endif %}"><form class="sales-edit" method="post" action="/admin/sales-people/{{ person.id }}/update"><input name="name" value="{{ person.name }}" required maxlength="80"><input name="mobile" value="{{ person.mobile }}" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="Registered mobile"><button>Update</button></form><form method="post" action="/admin/sales-people/{{ person.id }}/toggle"><button class="secondary-button">{{ 'Hide' if person.active else 'Show' }}</button></form></div>{% endfor %}</div>
   </section>
-  <section class="admin-card full"><h2>Recent enquiries</h2><div class="table-wrap"><table><thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Brand / Model</th><th>Fuel</th><th>Timeline</th><th>Sales person</th></tr></thead><tbody>{% for item in enquiries %}<tr><td>{{ item.created_at.strftime('%d %b %Y, %I:%M %p') }}</td><td>{{ item.name }}<small>{{ item.email }}</small></td><td>{{ item.mobile }}</td><td>{{ item.brand.name }} / {{ item.model.name }}</td><td>{{ item.fuel_type }}</td><td>{{ item.purchase_timeline }}</td><td>{{ item.sales_person.name }}</td></tr>{% else %}<tr><td colspan="7" class="empty">No enquiries yet.</td></tr>{% endfor %}</tbody></table></div></section>
 </main>
+</div>
+</div>
 {% endblock %}
