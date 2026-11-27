@@ -129,6 +129,8 @@ def submit_enquiry(
     enquired_on: date = Form(...), purchase_timeline: str = Form(...), sales_reference: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    # Enquiry date is controlled by the server and cannot be changed by the visitor.
+    enquired_on = date.today()
     values = {"model_id": model_id, "name": name, "mobile": mobile, "email": email,
               "address": address, "enquired_on": enquired_on.isoformat(), "purchase_timeline": purchase_timeline,
               "sales_reference": sales_reference}
