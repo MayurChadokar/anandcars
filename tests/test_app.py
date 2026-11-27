@@ -19,6 +19,8 @@ def test_home_and_brand_form():
         assert "Fuel type" not in response.text
         assert 'name="sales_reference"' in response.text
         assert 'name="sales_person_id"' not in response.text
+        assert 'id="enquired_on" name="enquired_on"' in response.text
+        assert "readonly" in response.text
 
 
 def test_invalid_brand_returns_404():

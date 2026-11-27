@@ -1,8 +1,9 @@
 __pycache__/
 *.py[cod]
 .venv/
-.env
 anand_cars.db
 .pytest_cache/
 tmp/
 
+config.bat
+node_modules
