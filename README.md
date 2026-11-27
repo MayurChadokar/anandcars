@@ -12,7 +12,7 @@ A brand-led enquiry application built with FastAPI, Jinja2 and SQLite. The first
 - Sales person dropdown populated from the admin master
 - Session-based arithmetic captcha
 - Server-side validation for every master selection
-- Database-enforced rule preventing the same mobile number from submitting twice on the same date
+- Database-enforced rule allowing only one enquiry per mobile number
 - Responsive layout for desktop, tablet and mobile
 - CRM dashboard with persistent enquiry storage, search, brand filtering and CSV export
 - Car model creation, rename, visibility control and safe deletion
@@ -52,14 +52,9 @@ $env:SECRET_KEY = "a-long-random-secret"
 $env:HTTPS_ONLY = "true"
 $env:ADMIN_USERNAME = "your-admin-username"
 $env:ADMIN_PASSWORD = "a-strong-password"
-$env:OTP_WEBHOOK_URL = "https://your-sms-provider.example/send"
-$env:OTP_WEBHOOK_TOKEN = "your-provider-token"
-$env:OTP_DEBUG = "false"
 ```
 
 `SECRET_KEY` signs the captcha and admin login session cookie. `HTTPS_ONLY=true` makes that cookie HTTPS-only. Local development defaults to username `admin` and password `admin123`; override both before deployment.
-
-Sales Reference verification sends JSON (`mobile`, `otp`, `message`) to `OTP_WEBHOOK_URL`. Local development defaults to `OTP_DEBUG=true` and displays the test OTP on the form; set it to `false` when a real SMS webhook is configured.
 
 ## Form flow
 
@@ -68,7 +63,7 @@ Sales Reference verification sends JSON (`mobile`, `otp`, `message`) to `OTP_WEB
 3. Only active models belonging to that brand are shown.
 4. The visitor completes the form and captcha.
 5. The server verifies the model, salesperson, mobile, options and captcha.
-6. A unique database constraint on `(mobile, submission_date)` rejects a second submission from that number on the same day.
+6. A unique database rule rejects every later submission from the same mobile number.
 7. A confirmation page is displayed after successful storage.
 
 ## CRM dashboard
@@ -106,7 +101,7 @@ README.md
 
 - Replace the default `SECRET_KEY`; the app warns through this README because the development fallback is not production-safe.
 - Add authentication/authorisation to `/admin`.
-- Use PostgreSQL instead of SQLite for a multi-server deployment. The unique mobile/date rule should remain as a database unique constraint.
+- Use PostgreSQL instead of SQLite for a multi-server deployment. The unique mobile rule should remain as a database unique constraint.
 - Brand logos are represented with lightweight CSS marks so the project runs without external image assets. Replace these with licensed official SVG/PNG assets if supplied by the brands.
 - The date rule uses the application server's local date. Configure the server timezone to `Asia/Kolkata` for Indian operations.
 

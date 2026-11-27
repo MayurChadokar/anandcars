@@ -22,38 +22,20 @@ document.addEventListener("DOMContentLoaded", () => {
     showHashView();
   }
 
-  const otpButton = document.querySelector("#send-sales-otp");
-  const salesReference = document.querySelector("#sales_reference_mobile");
-  const otpStatus = document.querySelector("#otp-status");
-  if (otpButton && salesReference && otpStatus) {
-    otpButton.addEventListener("click", async () => {
-      if (!salesReference.value) {
-        otpStatus.textContent = "Please enter the Sales Reference mobile number first.";
-        return;
-      }
-      otpButton.disabled = true;
-      otpButton.textContent = "Sending…";
-      const body = new FormData();
-      body.append("sales_reference_mobile", salesReference.value);
-      try {
-        const response = await fetch("/api/sales-reference/send-otp", {method: "POST", body});
-        const result = await response.json();
-        otpStatus.textContent = result.debug_otp ? `${result.message} Test OTP: ${result.debug_otp}` : result.message;
-        otpStatus.className = result.ok ? "otp-success" : "otp-error";
-      } catch (_) {
-        otpStatus.textContent = "OTP request failed. Please try again.";
-        otpStatus.className = "otp-error";
-      } finally {
-        otpButton.disabled = false;
-        otpButton.textContent = "Send OTP";
-      }
+  const menuToggle = document.querySelector("#admin-menu-toggle");
+  const adminSidebar = document.querySelector(".admin-sidebar");
+  const sidebarBackdrop = document.querySelector("#sidebar-backdrop");
+  if (menuToggle && adminSidebar && sidebarBackdrop) {
+    const closeMenu = () => {
+      document.body.classList.remove("admin-menu-open");
+      menuToggle.setAttribute("aria-expanded", "false");
+    };
+    menuToggle.addEventListener("click", () => {
+      const open = document.body.classList.toggle("admin-menu-open");
+      menuToggle.setAttribute("aria-expanded", String(open));
     });
-    salesReference.addEventListener("input", () => {
-      salesReference.value = salesReference.value.replace(/\D/g, "").slice(0, 10);
-      document.querySelector("#sales_otp").value = "";
-      otpStatus.textContent = "Click Send OTP to verify this mobile number.";
-      otpStatus.className = "";
-    });
+    sidebarBackdrop.addEventListener("click", closeMenu);
+    adminSidebar.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
+    window.addEventListener("keydown", (event) => { if (event.key === "Escape") closeMenu(); });
   }
 });
-

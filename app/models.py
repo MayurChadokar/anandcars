@@ -41,7 +41,7 @@ class SalesPerson(Base):
 
 class Enquiry(Base):
     __tablename__ = "enquiries"
-    __table_args__ = (UniqueConstraint("mobile", "submission_date", name="uq_mobile_submission_date"),)
+    __table_args__ = (UniqueConstraint("mobile", name="uq_enquiry_mobile"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id"))

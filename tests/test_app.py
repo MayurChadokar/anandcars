@@ -17,6 +17,8 @@ def test_home_and_brand_form():
         assert "Audi Indore" in response.text
         assert "Choose a Audi model" in response.text
         assert "Fuel type" not in response.text
+        assert 'name="sales_reference"' in response.text
+        assert 'name="sales_person_id"' not in response.text
 
 
 def test_invalid_brand_returns_404():

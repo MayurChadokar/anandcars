@@ -4,22 +4,21 @@ import re
 import csv
 import io
 import hmac
-import json
-import secrets
-import time
-import urllib.request
 from datetime import date
 from typing import Optional
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, inspect, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from .database import Base, SessionLocal, engine, get_db
 from .models import Brand, CarModel, Enquiry, SalesPerson
@@ -38,11 +37,6 @@ templates = Jinja2Templates(directory="app/templates")
 TIMELINES = ("Immediately", "1 week", "1 month", "Not Sure")
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
-OTP_WEBHOOK_URL = os.getenv("OTP_WEBHOOK_URL", "")
-OTP_WEBHOOK_TOKEN = os.getenv("OTP_WEBHOOK_TOKEN", "")
-OTP_DEBUG = os.getenv("OTP_DEBUG", "true").lower() == "true"
-
-
 def require_admin(request: Request) -> None:
     if not request.session.get("admin_authenticated"):
         raise HTTPException(status_code=303, headers={"Location": "/admin/login"})
@@ -68,10 +62,23 @@ def seed_master_data() -> None:
 @app.on_event("startup")
 def startup() -> None:
     Base.metadata.create_all(bind=engine)
-    # Lightweight migration for databases created before sales-reference mobiles.
+    # Keep the legacy column for compatibility, but sales references no longer store mobiles.
     if "mobile" not in {column["name"] for column in inspect(engine).get_columns("sales_people")}:
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE sales_people ADD COLUMN mobile VARCHAR(10) NOT NULL DEFAULT ''"))
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE sales_people SET mobile = '' WHERE mobile <> ''"))
+        # Older SQLite databases retain the former (mobile, date) constraint. This
+        # trigger adds the new lifetime uniqueness rule without deleting history.
+        if engine.dialect.name == "sqlite":
+            connection.execute(text("""
+                CREATE TRIGGER IF NOT EXISTS prevent_duplicate_enquiry_mobile
+                BEFORE INSERT ON enquiries
+                WHEN EXISTS (SELECT 1 FROM enquiries WHERE mobile = NEW.mobile)
+                BEGIN
+                    SELECT RAISE(ABORT, 'duplicate enquiry mobile');
+                END
+            """))
     seed_master_data()
 
 
@@ -95,44 +102,6 @@ def render_form(request: Request, db: Session, brand_slug: str, error: Optional[
     )
 
 
-def deliver_sales_otp(mobile: str, otp: str) -> bool:
-    if not OTP_WEBHOOK_URL:
-        return OTP_DEBUG
-    payload = json.dumps({"mobile": mobile, "otp": otp, "message": f"Your Anand Cars verification OTP is {otp}. Valid for 5 minutes."}).encode()
-    headers = {"Content-Type": "application/json"}
-    if OTP_WEBHOOK_TOKEN:
-        headers["Authorization"] = f"Bearer {OTP_WEBHOOK_TOKEN}"
-    try:
-        request = urllib.request.Request(OTP_WEBHOOK_URL, data=payload, headers=headers, method="POST")
-        with urllib.request.urlopen(request, timeout=10) as response:
-            return 200 <= response.status < 300
-    except Exception:
-        return False
-
-
-@app.post("/api/sales-reference/send-otp")
-def send_sales_reference_otp(request: Request, sales_reference_mobile: str = Form(""), db: Session = Depends(get_db)):
-    mobile = re.sub(r"\D", "", sales_reference_mobile)
-    if not re.fullmatch(r"[6-9]\d{9}", mobile):
-        return JSONResponse({"ok": False, "message": "Enter a valid 10-digit Sales Reference mobile number."}, status_code=400)
-    person = db.scalar(select(SalesPerson).where(SalesPerson.mobile == mobile, SalesPerson.active.is_(True)))
-    if not person:
-        return JSONResponse({"ok": False, "message": "This mobile number is not registered as an active Sales Reference."}, status_code=400)
-    now = int(time.time())
-    previous = request.session.get("sales_otp", {})
-    if previous.get("person_id") == person.id and now - previous.get("sent_at", 0) < 30:
-        return JSONResponse({"ok": False, "message": "Please wait 30 seconds before requesting another OTP."}, status_code=429)
-    otp = f"{secrets.randbelow(900000) + 100000}"
-    if not deliver_sales_otp(person.mobile, otp):
-        return JSONResponse({"ok": False, "message": "OTP could not be sent. Please contact the administrator."}, status_code=503)
-    request.session["sales_otp"] = {"person_id": person.id, "code": otp, "expires": now + 300, "sent_at": now}
-    masked = f"******{person.mobile[-4:]}"
-    response = {"ok": True, "message": f"OTP sent to Sales Reference mobile {masked}."}
-    if OTP_DEBUG and not OTP_WEBHOOK_URL:
-        response["debug_otp"] = otp
-    return JSONResponse(response)
-
-
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request, db: Session = Depends(get_db)):
     brands = db.scalars(select(Brand).where(Brand.active.is_(True)).order_by(Brand.id)).all()
@@ -148,36 +117,39 @@ def enquiry_form(brand_slug: str, request: Request, db: Session = Depends(get_db
 def submit_enquiry(
     brand_slug: str, request: Request, model_id: int = Form(...),
     name: str = Form(...), mobile: str = Form(...), email: str = Form(...), address: str = Form(...),
-    enquired_on: date = Form(...), purchase_timeline: str = Form(...), sales_reference_mobile: str = Form(""),
-    sales_otp: str = Form(...), db: Session = Depends(get_db),
+    enquired_on: date = Form(...), purchase_timeline: str = Form(...), sales_reference: str = Form(...),
+    db: Session = Depends(get_db),
 ):
     values = {"model_id": model_id, "name": name, "mobile": mobile, "email": email,
               "address": address, "enquired_on": enquired_on.isoformat(), "purchase_timeline": purchase_timeline,
-              "sales_reference_mobile": sales_reference_mobile}
+              "sales_reference": sales_reference}
     brand = db.scalar(select(Brand).where(Brand.slug == brand_slug, Brand.active.is_(True)))
     model = db.scalar(select(CarModel).where(CarModel.id == model_id, CarModel.brand_id == (brand.id if brand else -1), CarModel.active.is_(True)))
-    sales_reference_mobile = re.sub(r"\D", "", sales_reference_mobile)
-    person = db.scalar(select(SalesPerson).where(SalesPerson.mobile == sales_reference_mobile, SalesPerson.active.is_(True)))
+    sales_reference = sales_reference.strip()
+    person = db.scalar(select(SalesPerson).where(func.lower(SalesPerson.name) == sales_reference.lower())) if sales_reference else None
     mobile = re.sub(r"\D", "", mobile)
     error = None
-    otp_state = request.session.get("sales_otp", {})
-    otp_valid = (person is not None and otp_state.get("person_id") == person.id and otp_state.get("expires", 0) >= int(time.time())
-                 and hmac.compare_digest(str(otp_state.get("code", "")), sales_otp.strip()))
-    if not otp_valid:
-        error = "Please enter the valid OTP sent to the selected Sales Reference."
-    elif not brand or not model:
+    if not brand or not model:
         error = "Please select a valid brand model."
-    elif not person:
-        error = "Please select a valid sales person."
+    elif not sales_reference:
+        error = "Please enter a sales reference."
     elif purchase_timeline not in TIMELINES:
         error = "Please select valid form options."
     elif not re.fullmatch(r"[6-9]\d{9}", mobile):
         error = "Enter a valid 10-digit Indian mobile number."
+    elif db.scalar(select(Enquiry.id).where(Enquiry.mobile == mobile).limit(1)):
+        error = "This mobile number has already submitted an enquiry."
     if error:
         values["mobile"] = mobile
         return render_form(request, db, brand_slug, error, values)
 
-    request.session.pop("sales_otp", None)
+    # The public form accepts a plain reference instead of forcing visitors to
+    # choose from the admin master. Keep using the legacy relation internally
+    # so existing enquiries and CRM exports remain compatible.
+    if not person:
+        person = SalesPerson(name=sales_reference, mobile="")
+        db.add(person)
+        db.flush()
 
     # Keep an empty value in the legacy column so existing databases remain compatible.
     db.add(Enquiry(brand_id=brand.id, model_id=model.id, fuel_type="", name=name.strip(), mobile=mobile,
@@ -187,7 +159,7 @@ def submit_enquiry(
         db.commit()
     except IntegrityError:
         db.rollback()
-        return render_form(request, db, brand_slug, "This mobile number has already submitted an enquiry today.", values)
+        return render_form(request, db, brand_slug, "This mobile number has already submitted an enquiry.", values)
     return RedirectResponse(f"/success?brand={quote(brand_slug)}", status_code=303)
 
 
@@ -256,11 +228,11 @@ def admin(request: Request, view: str = "dashboard", q: str = "", brand_id: Opti
 def export_enquiries(request: Request, q: str = "", brand_id: Optional[int] = None, db: Session = Depends(get_db)):
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["Submitted at", "Enquiry date", "Customer", "Mobile", "Email", "Address", "Brand", "Model", "Purchase timeline", "Sales reference", "Sales reference mobile"])
+    writer.writerow(["Submitted at", "Enquiry date", "Customer", "Mobile", "Email", "Address", "Brand", "Model", "Purchase timeline", "Sales reference"])
     for item in db.scalars(enquiry_query(q, brand_id)).all():
         writer.writerow([item.created_at.strftime("%Y-%m-%d %H:%M:%S"), item.enquired_on.isoformat(), item.name,
                          item.mobile, item.email, item.address, item.brand.name, item.model.name,
-                         item.purchase_timeline, item.sales_person.name, item.sales_person.mobile])
+                         item.purchase_timeline, item.sales_person.name])
     data = output.getvalue().encode("utf-8-sig")
     headers = {"Content-Disposition": f'attachment; filename="anand-cars-enquiries-{date.today().isoformat()}.csv"'}
     return StreamingResponse(iter([data]), media_type="text/csv; charset=utf-8", headers=headers)
@@ -276,22 +248,20 @@ def add_model(request: Request, brand_id: int = Form(...), name: str = Form(...)
 
 
 @app.post("/admin/sales-people", dependencies=[Depends(require_admin)])
-def add_sales_person(request: Request, name: str = Form(...), mobile: str = Form(...), db: Session = Depends(get_db)):
-    clean_mobile = re.sub(r"\D", "", mobile)
-    if name.strip() and re.fullmatch(r"[6-9]\d{9}", clean_mobile):
-        db.add(SalesPerson(name=name.strip(), mobile=clean_mobile))
+def add_sales_person(request: Request, name: str = Form(...), db: Session = Depends(get_db)):
+    if name.strip():
+        db.add(SalesPerson(name=name.strip(), mobile=""))
         try: db.commit()
         except IntegrityError: db.rollback()
     return RedirectResponse("/admin?view=sales-team", status_code=303)
 
 
 @app.post("/admin/sales-people/{person_id}/update", dependencies=[Depends(require_admin)])
-def update_sales_person(person_id: int, request: Request, name: str = Form(...), mobile: str = Form(...), db: Session = Depends(get_db)):
+def update_sales_person(person_id: int, request: Request, name: str = Form(...), db: Session = Depends(get_db)):
     person = db.get(SalesPerson, person_id)
-    clean_mobile = re.sub(r"\D", "", mobile)
-    if person and name.strip() and re.fullmatch(r"[6-9]\d{9}", clean_mobile):
+    if person and name.strip():
         person.name = name.strip()
-        person.mobile = clean_mobile
+        person.mobile = ""
         try:
             db.commit()
             message = "Sales reference updated successfully."
@@ -299,7 +269,7 @@ def update_sales_person(person_id: int, request: Request, name: str = Form(...),
             db.rollback()
             message = "That sales reference name already exists."
     else:
-        message = "Enter a valid name and 10-digit mobile number."
+        message = "Sales reference name cannot be empty."
     return RedirectResponse(f"/admin?view=sales-team&message={quote(message)}&section=sales-team", status_code=303)
 
 
